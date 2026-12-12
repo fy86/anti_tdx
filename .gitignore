@@ -1,0 +1,28 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & OS files
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Local stock data dumps (avoid committing large raw/exported data files)
+data/
+*.parquet
+*.day
+*.lc1
+*.lc5

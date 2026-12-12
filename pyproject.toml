@@ -1,0 +1,37 @@
+[project]
+name = "anti-tdx"
+version = "0.1.0"
+description = "Python toolkit for processing Tongdaxin (通达信) stock data."
+readme = "README.md"
+authors = [
+    { name = "fy86", email = "40288013+fy86@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+]
+
+[project.scripts]
+anti-tdx = "anti_tdx:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
