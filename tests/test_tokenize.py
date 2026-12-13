@@ -13,6 +13,7 @@ from anti_tdx.tokenize_columns import (
     DEFAULT_HIGH,
     DEFAULT_LOW,
     DEFAULT_N_BINS,
+    generate_sample_parquet,
     main,
     parse_column_selection,
     tokenize_parquet,
@@ -66,20 +67,7 @@ F1_EXPECTED_TOKENS: list[int] = [0, 10, 20, 30, 31, 40, 50, 62, 63, 32, 32]
 
 def generate_synthetic_parquet(output_path: Path) -> Path:
     """Create a synthetic Parquet dataset containing boundary and missing values."""
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    n = len(F0_SAMPLES)
-    df = pl.DataFrame(
-        {
-            "id": list(range(n)),
-            "tag": [f"row_{i}" for i in range(n)],
-            "f0": pl.Series("f0", F0_SAMPLES, dtype=pl.Float64),
-            "f1": pl.Series("f1", F1_SAMPLES, dtype=pl.Float64),
-            "f2": pl.Series("f2", [v if v is None else v - 1.0 for v in F0_SAMPLES], pl.Float64),
-            "f3": pl.Series("f3", [float(i * 10) for i in range(n)], dtype=pl.Float64),
-        }
-    )
-    df.write_parquet(output_path)
-    return output_path
+    return generate_sample_parquet(output_path)
 
 
 @pytest.fixture
@@ -354,3 +342,23 @@ def test_cli_subprocess(sample_parquet: Path, tmp_path: Path) -> None:
     assert df.schema["t1"] == pl.UInt8
     assert df["t0"].to_list() == [5 if t == 32 else t for t in F0_EXPECTED_TOKENS]
     assert df["t1"].to_list() == [5 if t == 32 else t for t in F1_EXPECTED_TOKENS]
+
+
+def test_generate_sample_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    default_out = main(["--generate-sample"])
+    assert default_out == Path("data/ds.parquet")
+    assert default_out.is_file()
+
+    df = pl.read_parquet(default_out)
+    assert df.columns == ["id", "tag", "f0", "f1", "f2", "f3"]
+    assert df.height == len(F0_SAMPLES)
+
+    custom_out = main(["--generate-sample", str(tmp_path / "custom" / "sample.parquet")])
+    assert custom_out.is_file()
+
+
+def test_cli_requires_cols_without_generate_sample() -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main([])
+    assert exc_info.value.code == 2

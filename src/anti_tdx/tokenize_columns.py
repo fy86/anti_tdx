@@ -15,6 +15,7 @@ DEFAULT_INPUT_DIR = "../data_in"
 DEFAULT_INPUT_FILE = "ds.parquet"
 DEFAULT_OUTPUT_DIR = "../data_out"
 DEFAULT_OUTPUT_FILE = "out.parquet"
+DEFAULT_SAMPLE_OUTPUT_PATH = "data/ds.parquet"
 DEFAULT_N_BINS = 64
 DEFAULT_LOW = 0.0
 DEFAULT_HIGH = 62.0
@@ -242,6 +243,54 @@ def tokenize_parquet(
     return output_path
 
 
+def generate_sample_parquet(
+    output_path: str | Path = DEFAULT_SAMPLE_OUTPUT_PATH,
+) -> Path:
+    """Generate a synthetic Parquet file with boundary, null, and NaN values."""
+    dest = Path(output_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    f0_samples: list[float | None] = [
+        -10.5,
+        0.0,
+        0.001,
+        1.0,
+        1.5,
+        61.9,
+        62.0,
+        62.001,
+        999.0,
+        None,
+        float("nan"),
+    ]
+    f1_samples: list[float | None] = [
+        0.0,
+        10.0,
+        20.0,
+        30.0,
+        31.0,
+        40.0,
+        50.0,
+        62.0,
+        63.0,
+        float("nan"),
+        None,
+    ]
+    n = len(f0_samples)
+    df = pl.DataFrame(
+        {
+            "id": list(range(n)),
+            "tag": [f"row_{i}" for i in range(n)],
+            "f0": pl.Series("f0", f0_samples, dtype=pl.Float64),
+            "f1": pl.Series("f1", f1_samples, dtype=pl.Float64),
+            "f2": pl.Series("f2", [v if v is None else v - 1.0 for v in f0_samples], pl.Float64),
+            "f3": pl.Series("f3", [float(i * 10) for i in range(n)], dtype=pl.Float64),
+        }
+    )
+    df.write_parquet(dest)
+    return dest
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Create the CLI argument parser."""
     parser = argparse.ArgumentParser(
@@ -249,6 +298,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "Tokenize (discretize) continuous Parquet columns into UInt8 bins (t0, t1, ...) "
             "using Polars lazy execution."
         )
+    )
+    parser.add_argument(
+        "--generate-sample",
+        nargs="?",
+        const=DEFAULT_SAMPLE_OUTPUT_PATH,
+        default=None,
+        metavar="PATH",
+        help=(
+            "Generate a synthetic Parquet file with boundary/missing values and exit "
+            f"(default path: {DEFAULT_SAMPLE_OUTPUT_PATH!r})."
+        ),
     )
     parser.add_argument(
         "--input-dir",
@@ -275,10 +335,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--cols",
-        required=True,
+        default=None,
         help=(
             "Columns to tokenize: column names, indices, or Python slices "
-            "(e.g. 'f0', 'f0,f1', '2', '2,4', '2:4', '3:', ':3')."
+            "(e.g. 'f0', 'f0,f1', '2', '2,4', '2:4', '3:', ':3'). "
+            "Required unless --generate-sample is specified."
         ),
     )
     parser.add_argument(
@@ -320,6 +381,12 @@ def main(argv: Sequence[str] | None = None) -> Path:
     """CLI entry point."""
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.generate_sample is not None:
+        sample_path = generate_sample_parquet(args.generate_sample)
+        print(f"Sample Parquet written to: {sample_path}")
+        return sample_path
+    if not args.cols:
+        parser.error("--cols is required unless --generate-sample is specified.")
     output_path = tokenize_parquet(
         cols=args.cols,
         keep_cols=args.keep_cols,
